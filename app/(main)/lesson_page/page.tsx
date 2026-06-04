@@ -1,6 +1,6 @@
 "use client"
 import "./lesson-page.css";
-import { useEffect, useState } from "react";
+import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "next/navigation";
 import Swal from 'sweetalert2';
@@ -39,7 +39,7 @@ type Lesson = {
   };
 };
 
-export default function LessonPage() {
+function LessonPageContent() {
   const router = useRouter();
   const userId = useUserId();
 
@@ -367,5 +367,13 @@ export default function LessonPage() {
          )}
       </div>
     </div>
+  );
+}
+
+export default function LessonPage() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <LessonPageContent />
+    </Suspense>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Swal from 'sweetalert2';
@@ -52,7 +52,7 @@ function formatCount(n: number): string {
   return String(n);
 }
 
-export default function UserProfilePage() {
+function UserProfileContent() {
   const searchParams = useSearchParams();
   const userId = searchParams.get("user_id");
   const [user, setUser] = useState<UserData | null>(null);
@@ -396,5 +396,13 @@ export default function UserProfilePage() {
         />
       )}
     </div>
+  );
+}
+
+export default function UserProfilePage() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <UserProfileContent />
+    </Suspense>
   );
 }
