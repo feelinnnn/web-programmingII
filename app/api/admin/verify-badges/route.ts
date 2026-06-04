@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
     
     // Check collection existence
     const collections = await conn.connection.db.listCollections().toArray();
-    console.log("Collections:", collections.map(c => c.name));
+    console.log("Collections:", collections.map((c: { name: string }) => c.name));
 
     // Fetch requests: Anything with evidence that isn't verified yet
     // This catches 'pending', 'declined', and even 'non-request' if it has evidence.
