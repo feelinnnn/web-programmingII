@@ -15,10 +15,14 @@ interface Props {
     attributes: {
       status: string;
       evidence_urls?: string[];
+      evidenceUrls?: string[];
       user_note?: string[];
+      userNote?: string[];
       badge_type_snapshot?: string;
+      badgeTypeSnapshot?: string;
       showcased?: boolean;
       certification_requested?: boolean;
+      certificationRequested?: boolean;
       admin_comment?: string | null;
       adminComment?: string | null;
     };
