@@ -335,7 +335,7 @@ export default function ManagementHub() {
                     </div>
                     <div className="badge-cell">
                       <img 
-                        src={item.badge?.thumbnail_url || "/icon/medal.png"} 
+                        src={item.badge?.icon_url || "/icon/medal.png"} 
                         className="badge-icon-sm" 
                         alt="" 
                         onError={(e) => (e.currentTarget.src = "/icon/medal.png")}
