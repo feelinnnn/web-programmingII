@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import EvidenceModal from "../../components/evidence/EvidenceModal";
 import "./evidence.css";
@@ -38,7 +38,7 @@ type EvidenceRequirement = {
   };
 };
 
-export default function Home() {
+function EvidencePage() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [lesson, setLesson] = useState<Lesson | null>(null);
@@ -195,5 +195,13 @@ export default function Home() {
         lessonName={lesson?.data?.attributes?.title}
       />
     </div>
+  );
+}
+
+export default function Home() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <EvidencePage />
+    </Suspense>
   );
 }
