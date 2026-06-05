@@ -474,7 +474,8 @@ const handleBookmark = async (id : string) =>{
           </div>
         </div>
         <div className={styles.headerActions}>
-          {!onDelete && (
+          {/* Never show Follow button on own posts */}
+          {!(onDelete || onEdit) && userId !== authorUserId && (
             <button className={`${styles.followBtn} ${followState ? styles.followingBtn : ''}`} onClick={handleFollow}>
               {followState ? 'Following' : '+ Follow'}
             </button>

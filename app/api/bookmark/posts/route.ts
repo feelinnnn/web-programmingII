@@ -82,6 +82,7 @@ export async function GET(request: Request) {
         attributes: {
           postId: postData?.post_id || item._id.toString(),
           userId: creatorId || "",
+          creatorId: userDoc?._id?.toString() || creatorId || "",
           content: postData?.content || "",
           hashtags: postData?.hashtags || [],
           imageUrls: postData?.image_url || [],

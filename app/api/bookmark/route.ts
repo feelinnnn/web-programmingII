@@ -41,7 +41,7 @@ export async function POST(request: Request){
         }
         
         // ดึง user_id ของเจ้าของโพสต์ (ตามโค้ดเดิมของคุณ)
-        const targetId = postDoc.post.user_id; 
+        const targetId = postDoc.post.user_id;
 
         const newBookmark = {
             bookmark_id: crypto.randomUUID(),

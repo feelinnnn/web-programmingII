@@ -91,6 +91,29 @@ export default function EvidenceModal({ isOpen, onClose, badgeId, badgeType, bad
   const isItemUploading = activeItem ? uploadingIds.has(activeItem) : false;
   const isAnythingUploading = uploadingIds.size > 0;
 
+  const compressImage = async (file: File): Promise<Blob> => {
+    if (!file.type.startsWith('image/')) return file; // skip non-images
+    try {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d')!;
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const i = new Image();
+        i.onload = () => resolve(i);
+        i.onerror = reject;
+        i.src = URL.createObjectURL(file);
+      });
+      const maxW = 1920;
+      const scale = Math.min(1, maxW / img.width);
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(img.src);
+      return new Promise((resolve) => canvas.toBlob((b) => resolve(b!), 'image/jpeg', 0.75));
+    } catch {
+      return file;
+    }
+  };
+
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !activeItem) return;
@@ -101,8 +124,9 @@ export default function EvidenceModal({ isOpen, onClose, badgeId, badgeType, bad
       workerRef.current.postMessage({ file, id: activeItem });
     } else {
       try {
+        const compressed = await compressImage(file);
         const formData = new FormData();
-        formData.append("file", file);
+        formData.append("file", compressed, file.name);
         const res = await fetch("/api/upload", { method: "POST", body: formData });
         const { url } = await res.json();
         setItems((prev) =>

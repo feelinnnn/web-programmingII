@@ -24,7 +24,7 @@
   font-family: 'Great Vibes', cursive;
   font-size: 48px;
   color: #4A3525;
-  margin: 0 0 30px 0;
+  margin: 0 0 20px 0;
   font-weight: normal;
 }
 
@@ -42,23 +42,118 @@
   font-size: 14px;
 }
 
-/* Feed wrapper — PostCards render inside */
+/* ── Tabs ──────────────────────────────────── */
+.bk-tabs {
+  display: flex;
+  gap: 0;
+  margin-bottom: 24px;
+  border-bottom: 2px solid #e8d5b7;
+}
+
+.bk-tab {
+  padding: 10px 24px;
+  background: none;
+  border: none;
+  font-size: 15px;
+  color: #999;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+}
+
+.bk-tab.active {
+  color: #4A3525;
+  font-weight: 600;
+}
+
+.bk-tab.active::after {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #D88A3C;
+}
+
+.bk-tab:hover {
+  color: #4A3525;
+}
+
+/* ── Following list ────────────────────────── */
+.bk-following-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bk-following-item {
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  background: #fff;
+  border-radius: 12px;
+  gap: 12px;
+  transition: transform 0.15s;
+}
+
+.bk-following-item:hover {
+  transform: translateY(-1px);
+}
+
+.bk-following-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.bk-following-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bk-following-name {
+  font-weight: 600;
+  color: #4A3525;
+  font-size: 15px;
+}
+
+.bk-following-bio {
+  font-size: 12px;
+  color: #999;
+}
+
+.bk-unfollow-btn {
+  padding: 6px 16px;
+  border-radius: 20px;
+  border: 1px solid #D88A3C;
+  background: #fff;
+  color: #D88A3C;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.bk-unfollow-btn:hover {
+  background: #D88A3C;
+  color: #fff;
+}
+
+/* ── Feed ──────────────────────────────────── */
 .bk-feed {
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
-@media (max-width: 768px) {
-  .bk-page { padding: 20px; }
-  .bk-title { font-size: 36px; }
-}
-@media (max-width: 480px) {
-  .bk-page { padding: 15px 10px; }
-  .bk-title { font-size: 30px; }
-}
-
-/* Infinite scroll */
+/* ── Infinite scroll ───────────────────────── */
 .bk-loadMore {
   display: flex;
   justify-content: center;
@@ -84,4 +179,24 @@
 @keyframes bk-spin {
   0% { transform: rotate(0deg); }
   100% { transform: rotate(360deg); }
+}
+
+/* ── Responsive ────────────────────────────── */
+@media (max-width: 768px) {
+  .bk-page { padding: 20px; }
+  .bk-title { font-size: 36px; margin-bottom: 15px; }
+  .bk-tab { padding: 8px 18px; font-size: 14px; }
+  .bk-following-item { padding: 10px 12px; }
+  .bk-following-avatar { width: 40px; height: 40px; }
+  .bk-following-name { font-size: 14px; }
+}
+
+@media (max-width: 480px) {
+  .bk-page { padding: 15px 10px; }
+  .bk-title { font-size: 28px; margin-bottom: 12px; }
+  .bk-tab { padding: 8px 14px; font-size: 13px; }
+  .bk-following-item { padding: 8px 10px; }
+  .bk-following-avatar { width: 36px; height: 36px; }
+  .bk-following-name { font-size: 13px; }
+  .bk-unfollow-btn { padding: 4px 12px; font-size: 11px; }
 }

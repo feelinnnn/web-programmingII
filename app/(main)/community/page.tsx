@@ -480,7 +480,12 @@ export default function CommunityFeedPage() {
           <TodayFeed
             posts={posts}
             renderPost={(post) => {
-              const isOwner = currentUserId && post.attributes.userId === currentUserId;
+              const authorUserId = post.attributes.creatorId || post.attributes.userId;
+                const isOwner = !!(currentUserId) && (
+                  authorUserId === currentUserId ||
+                  post.attributes.userId === currentUserId ||
+                  post.attributes.creatorId === currentUserId
+                );
               return (
                 <PostCard
                   key={post.id}
@@ -497,7 +502,7 @@ export default function CommunityFeedPage() {
                   isLiked={post.attributes.isLiked}
                   hashtags={post.attributes.hashtags}
                   bookmarks={bookmarked}
-                  authorUserId={post.attributes.creatorId || post.attributes.userId}
+                  authorUserId={authorUserId}
                   likingActive={likingPosts.has(post.id)}
                   onLike={handleLike}
                   onEdit={isOwner ? (id, content, images, hashtags) => handleEdit(id, content, images, hashtags) : undefined}
