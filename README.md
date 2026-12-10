@@ -236,7 +236,3 @@ The production container binds **http://localhost:4200** (map a reverse proxy / 
 - Do not paste `MONGODB_URI`, `JWT_SECRET`, `MAIL_USER`/`MAIL_PASS`, `GOOGLE_CLIENT_ID`/`SECRET`, `NEXTAUTH_SECRET`, or `CLOUDINARY_*` values into code, logs, or docs.
 
 ---
-
-## License
-
-*Add your license here.*
