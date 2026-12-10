@@ -8,10 +8,12 @@ import "../profile/profile.css";
 import BadgeInfoModal from "../../components/profile/BadgeInfoModal";
 import BadgeDetailModal from "../../components/profile/BadgeDetailModal";
 import ViewProfileModal from "../../components/profile/ViewProfileModal";
+import { useUserId } from "@/lib/useauth";
 
 interface UserData {
   id: string;
   attributes: {
+    user_id?: string;
     display_name: string;
     sub_namebio: string;
     bio: string;
@@ -69,6 +71,7 @@ function UserProfileContent() {
   const [followLoading, setFollowLoading] = useState(false);
   const [page, setPage] = useState(1);
   const PER_PAGE = 10;
+  const currentUserId = useUserId();
 
   useEffect(() => { setPage(1); }, [search, colorFilter]);
 
@@ -107,6 +110,10 @@ function UserProfileContent() {
   }, []);
 
   const toggleFollow = async () => {
+    if (!currentUserId) {
+      Swal.fire({ icon: 'warning', title: 'Login required', text: 'Please login first!' });
+      return;
+    }
     setFollowLoading(true);
     try {
       const token = localStorage.getItem("token");
@@ -116,6 +123,10 @@ function UserProfileContent() {
       });
       const data = await res.json();
       setFollowing(data.following);
+      // Sync follow/unfollow state to other pages/components
+      window.dispatchEvent(new CustomEvent("follow-changed", {
+        detail: { authorUserId: user?.attributes?.user_id, isFollowing: data.following }
+      }));
       // Refresh to update counts
       const fres = await fetch(`/api/users/${userId}`);
       const fjson = await fres.json();
@@ -130,6 +141,7 @@ function UserProfileContent() {
   const { attributes, relationships } = user;
   const stats = relationships?.stats?.data;
   const badges = relationships?.badges?.data || [];
+  const isOwnProfile = !!currentUserId && currentUserId === attributes.user_id;
 
   // Only show showcased badges on public profile
   const displayBadges = badges.filter((b: any) => b.attributes?.showcased);
@@ -166,14 +178,16 @@ function UserProfileContent() {
               <div className="user-details">
                 <h1>
                   {attributes.display_name || "Cook"}
-                  <button
-                    className={`follow-btn ${following ? "following" : ""}`}
-                    onClick={toggleFollow}
-                    disabled={followLoading}
-                    style={{ marginLeft: 14, verticalAlign: "middle" }}
-                  >
-                    {followLoading ? "..." : following ? "✓ Following" : "+ Follow"}
-                  </button>
+                  {!isOwnProfile && (
+                    <button
+                      className={`follow-btn ${following ? "following" : ""}`}
+                      onClick={toggleFollow}
+                      disabled={followLoading}
+                      style={{ marginLeft: 14, verticalAlign: "middle" }}
+                    >
+                      {followLoading ? "..." : following ? "✓ Following" : "+ Follow"}
+                    </button>
+                  )}
                 </h1>
                 <p className="subtitle">
                   {attributes.sub_namebio || (attributes.role === "admin" ? "Admin" : "Home cook")}

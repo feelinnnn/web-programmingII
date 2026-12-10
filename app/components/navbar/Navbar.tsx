@@ -74,13 +74,16 @@ export default function Navbar() {
     return () => window.removeEventListener("profile-updated", handleProfileUpdated);
   }, []);
 
-  const handleLogout = (e: React.MouseEvent) => {
+  const handleLogout = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     if (typeof window !== "undefined") {
       localStorage.removeItem("token");
     }
     setProfile(null);
+    // Also clear the Google (NextAuth) session so a stale session can't leak
+    // into the next account (e.g. a local account being able to edit Google posts).
+    await signOut({ redirect: false });
     router.push("/auth-app/register");
   };
 

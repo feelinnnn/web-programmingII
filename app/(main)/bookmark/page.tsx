@@ -173,6 +173,10 @@ export default function BookmarkPage() {
       });
       if (res.ok) {
         setFollowingUsers(prev => prev.filter(u => u.userId !== followedUserId));
+        // Sync unfollow state to other pages/components
+        window.dispatchEvent(new CustomEvent("follow-changed", {
+          detail: { authorUserId: followedUserId, isFollowing: false }
+        }));
       }
     } catch (error) {
       console.error("Error unfollowing:", error);
@@ -374,7 +378,7 @@ export default function BookmarkPage() {
                   {followingUsers.map((user) => (
                     <div key={user.followId} className="bk-following-item">
                       <img
-                        src={user.profileImageUrl}
+                        src={(user.profileImageUrl || "/avatar/Avatar.png").replace(/=s\d+-c/, "=s400")}
                         alt={user.displayName}
                         className="bk-following-avatar"
                         onError={(e) => (e.currentTarget.src = "/avatar/Avatar.png")}

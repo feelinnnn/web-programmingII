@@ -480,7 +480,7 @@ export default function CommunityFeedPage() {
           <TodayFeed
             posts={posts}
             renderPost={(post) => {
-              const authorUserId = post.attributes.creatorId || post.attributes.userId;
+              const authorUserId = post.attributes.userId;
                 const isOwner = !!(currentUserId) && (
                   authorUserId === currentUserId ||
                   post.attributes.userId === currentUserId ||

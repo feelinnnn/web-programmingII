@@ -25,6 +25,21 @@ async function getUserId(req: NextRequest): Promise<string | null> {
   return null;
 }
 
+// Resolve a profile user from either a Mongo _id or the custom user_id field
+// (Google accounts store a Google "sub" as user_id, which is not a valid ObjectId).
+async function resolveUser(rawId: string): Promise<any | null> {
+  if (!rawId) return null;
+  const isValid = /^[0-9a-fA-F]{24}$/.test(rawId);
+  try {
+    if (isValid) {
+      return (await User.findById(rawId).lean()) || (await User.findOne({ user_id: rawId }).lean());
+    }
+    return (await User.findOne({ user_id: rawId }).lean()) || (await User.findById(rawId).lean());
+  } catch {
+    return null;
+  }
+}
+
 // GET - check follow status
 export async function GET(
   req: NextRequest,
@@ -36,13 +51,12 @@ export async function GET(
     if (!userId) return NextResponse.json({ following: false });
 
     await connect();
-    const user = await User.findById(profileUserId).lean();
+    const user = await resolveUser(profileUserId);
     if (!user) return NextResponse.json({ following: false });
 
-    const authUserId = userId;
     const targetId = user.user_id || user._id.toString();
     const existing = await Follow.findOne({
-      "comment.follower_user_id": authUserId,
+      "comment.follower_user_id": userId,
       "comment.following_user_id": targetId,
     });
     return NextResponse.json({ following: !!existing });
@@ -62,14 +76,18 @@ export async function POST(
     if (!userId) return NextResponse.json({ errors: [{ detail: "Unauthorized" }] }, { status: 401 });
 
     await connect();
-    const user = await User.findById(profileUserId).lean();
+    const user = await resolveUser(profileUserId);
     if (!user) return NextResponse.json({ errors: [{ detail: "User not found" }] }, { status: 404 });
 
-    const authUserId = userId;
     const targetId = user.user_id || user._id.toString();
 
+    // Prevent self-follow
+    if (userId === targetId) {
+      return NextResponse.json({ errors: [{ detail: "Cannot follow yourself" }] }, { status: 400 });
+    }
+
     const existing = await Follow.findOne({
-      "comment.follower_user_id": authUserId,
+      "comment.follower_user_id": userId,
       "comment.following_user_id": targetId,
     });
 
@@ -79,7 +97,7 @@ export async function POST(
     } else {
       await Follow.create({
         comment: {
-          follower_user_id: authUserId,
+          follower_user_id: userId,
           following_user_id: targetId,
         },
       });

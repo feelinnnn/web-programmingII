@@ -2,6 +2,7 @@
 
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { signOut } from "next-auth/react";
 import Swal from 'sweetalert2';
 import styles from "./VerifyOtp.module.css";
 
@@ -78,6 +79,9 @@ function OtpFrom() {
                     timer: 1500,
                     showConfirmButton: false,
                 });
+                // Clear any stale Google (NextAuth) session so the local account
+                // is authoritative, not a previously-signed-in Google account.
+                await signOut({ redirect: false });
                 localStorage.setItem("token", data.data.attributes.token);
                 // Clean up sessionStorage
                 sessionStorage.removeItem("auth_email");

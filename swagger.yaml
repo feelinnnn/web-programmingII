@@ -34,7 +34,7 @@ paths:
     post:
       tags: [Authentication]
       summary: ลงทะเบียนผู้ใช้ (ขั้นตอนที่ 1)
-      description: ตรวจสอบข้อมูลเบื้องต้นและส่งรหัส OTP 6 หลักไปที่อีเมล
+      description: ตรวจสอบข้อมูลเบื้องต้นและส่งรหัส OTP 6 หลักไปที่อีเมล (จากนั้นยืนยัน OTP ที่ /api/auth/verify-register)
       requestBody:
         required: true
         content:
@@ -55,6 +55,40 @@ paths:
                 type: object
                 properties: { message: { type: string, example: "ส่งรหัสยืนยันไปที่อีเมลเรียบร้อยแล้ว" } }
         '400': { description: อีเมลซ้ำหรือข้อมูลไม่ครบ }
+
+  /api/auth/verify-register:
+    post:
+      tags: [Authentication]
+      summary: ลงทะเบียนผู้ใช้ (ขั้นตอนที่ 2) - ยืนยัน OTP
+      description: นำรหัส OTP ที่ส่งไปอีเมล (จาก /api/auth/register) มายืนยันเพื่อสร้างบัญชีจริง
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, otpCode]
+              properties:
+                email: { type: string, format: email, example: "user@example.com" }
+                otpCode: { type: string, example: "123456", description: "รหัส OTP 6 หลักจากอีเมล" }
+      responses:
+        '201':
+          description: สร้างบัญชีสำเร็จ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      type: { type: string, example: "auth" }
+                      attributes:
+                        type: object
+                        properties:
+                          message: { type: string, example: "Account created successfully!" }
+        '400': { description: OTP ไม่ถูกต้อง/หมดอายุ หรืออีเมลซ้ำ }
+        '500': { description: เกิดข้อผิดพลาดภายในระบบ }
 
   /api/auth/login-step1:
     post:

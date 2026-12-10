@@ -101,9 +101,24 @@ export async function GET(req: NextRequest) {
       const follows = await Follow.find({ "comment.follower_user_id": fid }).lean();
       const followedIds = follows.map(f => f.comment.following_user_id);
 
-      // Look up user details
+      // Look up user details (by user_id first, then fall back to _id for local users)
       const users = await User.find({ user_id: { $in: followedIds } }).lean();
-      const userMap = new Map(users.map((u: any) => [u.user_id, u]));
+      const foundUserIds = new Set(users.map((u: any) => u.user_id));
+      const missingIds = followedIds.filter(id => id && !foundUserIds.has(id));
+      for (const mid of missingIds) {
+        if (/^[0-9a-fA-F]{24}$/.test(mid)) {
+          try {
+            const u = await User.findById(mid).lean();
+            if (u) users.push(u);
+          } catch {}
+        }
+      }
+
+      const userMap = new Map();
+      users.forEach((u: any) => {
+        if (u.user_id) userMap.set(u.user_id, u);
+        userMap.set(u._id.toString(), u);
+      });
 
       const result = follows.map(f => {
         const u = userMap.get(f.comment.following_user_id);

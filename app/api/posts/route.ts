@@ -50,7 +50,18 @@ export async function GET(req: NextRequest) {
         .limit(limit)
         .lean();
     }
-    // (Search by hashtag/content)
+    // (Search by hashtag only — Popular Hashtags click / "#tag" query)
+    else if (searchQuery && searchQuery.startsWith("#")) {
+      const cleanTag = searchQuery.replace(/^#/, '');
+      const filter = { "post.hashtags": { $in: [cleanTag, `#${cleanTag}`] } };
+      total = await Post.countDocuments(filter);
+      rawPosts = await Post.find(filter)
+        .sort({ "post.created_at": -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean();
+    }
+    // (Search by content or hashtag)
     else if (searchQuery) {
       const cleanQuery = searchQuery.replace(/^#/, '');
       const filter = {

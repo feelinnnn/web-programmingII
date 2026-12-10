@@ -1,13 +1,24 @@
 import tarfile, os, io, paramiko
 
-project_dir = r'C:\Users\filmm\OneDrive\Documents\web-cookcult'
+# Resolve project root relative to this file (deploy/ssh/deploy.py -> project root)
+project_dir = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+
+# Directories excluded from the archive (absolute paths)
+exclude_dirs = {
+    os.path.join(project_dir, "node_modules"),
+    os.path.join(project_dir, ".next"),
+    os.path.join(project_dir, ".git"),
+    os.path.join(project_dir, "deploy", "local"),  # local-only dev files stay off the server
+}
+
 print('Archiving project...')
 buf = io.BytesIO()
 with tarfile.open(fileobj=buf, mode='w:gz') as tar:
     for root, dirs, files in os.walk(project_dir):
-        dirs[:] = [d for d in dirs if d not in ('node_modules', '.next', '.git')]
+        dirs[:] = [d for d in dirs if os.path.join(root, d) not in exclude_dirs]
         for f in files:
-            if f.endswith('.tar.gz'): continue
+            if f.endswith('.tar.gz'):
+                continue
             full = os.path.join(root, f)
             arcname = os.path.relpath(full, project_dir)
             tar.add(full, arcname=arcname)
@@ -38,9 +49,9 @@ print('Setting up env files...')
 stdin, stdout, stderr = client.exec_command('cd ~/cookcult && cp .env.docker .env && cp .env.docker .env.local && echo env_ok')
 print(stdout.read().decode().strip())
 
-# Build and deploy
+# Build and deploy (prod compose lives in deploy/ssh/)
 print('Building and starting containers...')
-stdin, stdout, stderr = client.exec_command('cd ~/cookcult && docker compose up -d --build 2>&1')
+stdin, stdout, stderr = client.exec_command('cd ~/cookcult && docker compose -f deploy/ssh/docker-compose.yml up -d --build 2>&1')
 out = stdout.read().decode()
 err = stderr.read().decode()
 if out:
