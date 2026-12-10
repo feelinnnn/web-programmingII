@@ -1,0 +1,26 @@
+services:
+  app:
+    build:
+      context: ../..
+      dockerfile: deploy/ssh/Dockerfile
+    container_name: cookcult-app
+    restart: unless-stopped
+    ports:
+      - "4200:3000"
+    env_file:
+      - ../../.env.local
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+    networks:
+      - cookcult-net
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  cookcult-net:
+    driver: bridge

@@ -1,8 +1,9 @@
 "use client"
 import "./lesson-page.css";
-import { useEffect, useState } from "react";
+import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "next/navigation";
+import Swal from 'sweetalert2';
 import { useUserId } from "@/lib/useauth";
 
 
@@ -21,18 +22,29 @@ type Chapter = {
   };
 };
 
+type BadgeInfo = {
+  id: string;
+  name: string;
+  badge_type: string;
+  icon_url: string | null;
+};
+
 type Lesson = {
   id: string;
   attributes: {
     title: string;
     description: string;
     thumbnail_url: string;
+    badge?: BadgeInfo | null;
   };
 };
 
-export default function LessonPage() {
+function LessonPageContent() {
   const router = useRouter();
   const userId = useUserId();
+
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
 
   const searchParams = useSearchParams();
   const lessonId = searchParams.get("lesson_id");
@@ -49,6 +61,34 @@ export default function LessonPage() {
   const [canAccessSubmission, setCanAccessSubmission] = useState(false);
   const [completedChapters, setCompletedChapters] = useState<Set<string>>(new Set());
   const [submittingChapter, setSubmittingChapter] = useState<string | null>(null);
+  const [badgeType, setBadgeType] = useState<string | null>(null);
+
+  // Check if user has access to this lesson (must have progress in it)
+  useEffect(() => {
+    if (!lessonId || !userId) return;
+
+    async function checkAccess() {
+      try {
+        const res = await fetch(`/api/lessons/continue/${userId}/with-badges`);
+        if (!res.ok) {
+          router.push('/all_lesson');
+          return;
+        }
+        const json = await res.json();
+        const hasProgress = (json.data || []).some(
+          (p: any) => p.attributes.lessonId === lessonId
+        );
+        if (!hasProgress) {
+          router.push('/all_lesson');
+        }
+      } catch (err) {
+        console.error("Failed to check lesson access:", err);
+        router.push('/all_lesson');
+      }
+    }
+
+    checkAccess();
+  }, [lessonId, userId, router]);
 
   useEffect(() => {
     if (!lessonId || !userId) return;
@@ -56,9 +96,9 @@ export default function LessonPage() {
     async function fetchData() {
       try {
         const [lessonRes, chaptersRes, progressRes] = await Promise.all([
-          fetch(`/api/lessons/${lessonId}`),
+          fetch(`/api/lessons/${lessonId}/with-badge`),
           fetch(`/api/lessons/${lessonId}/chapters`),
-          fetch(`/api/lessons/continue/${userId}`),
+          fetch(`/api/lessons/continue/${userId}/with-badges`),
         ]);
 
         if (!lessonRes.ok) throw new Error("Failed to fetch lesson");
@@ -72,6 +112,8 @@ export default function LessonPage() {
         );
 
         setLesson(lessonJson.data);
+        setBadgeType(lessonJson.data.attributes.badge?.badge_type ?? null);
+
         setChapters(sortedChapters);
         setSelectedChapter(sortedChapters[0] ?? null);
 
@@ -127,7 +169,7 @@ export default function LessonPage() {
 
   const handleChapterClick = (chapter: Chapter) => {
     if (!allowedChapters.has(chapter.id)) {
-      alert("You can't access this chapter yet. Complete the previous chapters first.");
+      Swal.fire({ icon: 'warning', title: 'Chapter locked', text: "You can't access this chapter yet. Complete the previous chapters first." });
       return;
     }
     setSelectedChapter(chapter);
@@ -136,7 +178,7 @@ export default function LessonPage() {
   const handleChapterSubmit = async () => {
     if (!selectedChapter || !lessonId) return;
     if (completedChapters.has(selectedChapter.id)) {
-      alert("You have already completed this chapter.");
+      Swal.fire({ icon: 'info', title: 'Already completed', text: 'You have already completed this chapter.' });
       return;
     }
 
@@ -156,12 +198,16 @@ export default function LessonPage() {
         // Recalculate allowed chapters
         const newAllowed = new Set<string>();
         const newCompletedCount = newCompletedChapters.size;
-        const newRemainingCount = chapters.length - newCompletedCount;
 
         if (newCompletedCount === chapters.length) {
           // All chapters completed - allow all chapters and submission
           chapters.forEach(ch => newAllowed.add(ch.id));
           setCanAccessSubmission(true);
+
+          // For "lesson" badge type, auto-grant badge when all chapters are complete
+          if (badgeType === "lesson") {
+            await grantBadge(true);
+          }
         } else {
           // Allow completed chapters and next incomplete chapter
           chapters.forEach((ch) => {
@@ -174,7 +220,7 @@ export default function LessonPage() {
         }
 
         setAllowedChapters(newAllowed);
-        alert("Chapter completed! Moving to the next chapter...");
+        Swal.fire({ icon: 'success', title: 'Chapter completed!', text: 'Moving to the next chapter...', timer: 1800, showConfirmButton: false });
 
         // Move to next chapter
         const currentIndex = chapters.findIndex(ch => ch.id === selectedChapter.id);
@@ -182,25 +228,54 @@ export default function LessonPage() {
           setSelectedChapter(chapters[currentIndex + 1]);
         }
       } else {
-        alert("Failed to submit chapter. Please try again.");
+        Swal.fire({ icon: 'error', title: 'Error', text: 'Failed to submit chapter. Please try again.' });
       }
     } catch (err) {
       console.error("Error submitting chapter:", err);
-      alert("Error submitting chapter. Please try again.");
+      Swal.fire({ icon: 'error', title: 'Error', text: 'Error submitting chapter. Please try again.' });
     } finally {
       setSubmittingChapter(null);
     }
   };
 
+  const grantBadge = async (silent = true) => {
+    if (!lesson || !badgeType) return;
+
+    try {
+      const badgeId = lesson.attributes.badge?.id;
+      await fetch('/api/user-badges', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          data: {
+            attributes: {
+              userId,
+              badgeId,
+              badgeTypeSnapshot: badgeType,
+              userNote: [],
+              evidenceUrls: [],
+            }
+          }
+        })
+      });
+
+      if (!silent) {
+        Swal.fire({ icon: 'success', title: 'Lesson complete!', text: 'Badge granted! You have completed this lesson.' });
+      }
+    } catch (err) {
+      console.error("Error granting badge:", err);
+    }
+  };
+
   const handleSubmitClick = () => {
     if (!canAccessSubmission) {
-      alert("You can't submit yet. Complete all chapters first.");
+      Swal.fire({ icon: 'warning', title: 'Not ready', text: "You can't submit yet. Complete all chapters first." });
       return;
     }
     gotoEvidence();
   };
 
-  if (loading) return <div className="page"><p>Loading...</p></div>;
+  if (!mounted || loading) return <div className="page"><p>Loading...</p></div>;
   if (error) return <div className="page"><p>Error: {error}</p></div>;
 
   return (
@@ -238,12 +313,12 @@ export default function LessonPage() {
               <>
                 <button
                   className="submit-btn"
-                  onClick={handleChapterSubmit}
+                  onClick={() => handleChapterSubmit()}
                   disabled={submittingChapter === selectedChapter.id || completedChapters.has(selectedChapter.id)}
                 >
                   {submittingChapter === selectedChapter.id ? "Submitting..." : completedChapters.has(selectedChapter.id) ? "Completed" : "Submit Chapter"}
                 </button>
-                {selectedChapter && chapters.length > 0 && chapters[chapters.length - 1].id === selectedChapter.id && (
+                {selectedChapter && chapters.length > 0 && chapters[chapters.length - 1].id === selectedChapter.id &&  badgeType !== "lesson" &&(
                   <button className="submit-btn" onClick={handleSubmitClick} style={{ marginLeft: "10px" }}>
                     Submit Evidence
                   </button>
@@ -273,20 +348,32 @@ export default function LessonPage() {
             </div>
           );
         })}
-        <div className="connector" />
+        
+        
+         {badgeType !== "lesson" && (
 
-         <div onClick={handleSubmitClick} style={{ opacity: canAccessSubmission ? 1 : 0.5, cursor: canAccessSubmission ? "pointer" : "not-allowed" }}>
-            <div className={`episode-item ${selectedChapter ? "active" : ""}`}>
-              <div className="episode-icon">
-                <img
-                  src={"/icon/doc-icon.png"}
-                  alt={"submission"}
-                />
+           <div onClick={handleSubmitClick} style={{ opacity: canAccessSubmission ? 1 : 0.5, cursor: canAccessSubmission ? "pointer" : "not-allowed" }}>
+        <div className="connector" />  
+              <div className={`episode-item ${selectedChapter ? "active" : ""}`}>
+                <div className="episode-icon">
+                  <img
+                    src={"/icon/doc-icon.png"}
+                    alt={"submission"}
+                  />
+                </div>
+                <span className="episode-title">{"Submission"}</span>
               </div>
-              <span className="episode-title">{"Submission"}</span>
             </div>
-          </div>
+         )}
       </div>
     </div>
+  );
+}
+
+export default function LessonPage() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <LessonPageContent />
+    </Suspense>
   );
 }

@@ -1,0 +1,18 @@
+FROM node:20-alpine AS dev
+RUN apk add --no-cache libc6-compat
+WORKDIR /app
+
+# ติดตั้ง deps
+COPY package.json package-lock.json ./
+RUN npm install
+
+# copy โค้ด (จะถูก volume mount ทับตอนรัน)
+COPY . .
+
+EXPOSE 3000
+ENV PORT=3000
+ENV HOSTNAME=0.0.0.0
+ENV WATCHPACK_POLLING=true
+ENV CHOKIDAR_USEPOLLING=true
+
+CMD ["npm", "run", "dev"]

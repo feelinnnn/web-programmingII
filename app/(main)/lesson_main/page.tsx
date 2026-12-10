@@ -2,8 +2,18 @@
 
 import "./lesson_main.css";
 import { useEffect, useState } from "react";
+import Link from "next/link";
+
 import LessonModal from "../../components/lesson/LessonModal";
 import { useUserId } from "@/lib/useauth";
+
+type BadgeInfo = {
+  id: string;
+  name: string;
+  description: string;
+  badge_type: string;
+  icon_url: string | null;
+};
 
 type Lesson = {
   id: string;
@@ -12,7 +22,7 @@ type Lesson = {
     title: string;
     description: string;
     thumbnail_url: string;
-    badge: string;
+    badge: BadgeInfo | null;
     created_at: string;
   };
   relationships: {
@@ -29,6 +39,10 @@ type Progress = {
     lessonId: string;
     completedCount: number;
     totalChapters: number;
+    remainingCount: number;
+    badgeSubmitted?: boolean;
+    badge: BadgeInfo | null;
+    lesson: { id: string; title: string; thumbnail_url: string } | null;
   };
 };
 
@@ -38,19 +52,56 @@ interface LessonCardProps {
   onClick: () => void;
   progressPercentage?: number;
   remainingChapters?: number;
+  submissionNeeded?: boolean;
+  badgeType?: string;
 }
 
-function LessonCard({ lesson, large = false, onClick, progressPercentage, remainingChapters }: LessonCardProps) {
+function getBadgeColor(badgeType?: string): string {
+  switch (badgeType) {
+    case "self-declared":    return "#A0D585";
+    case "evidence-backed":  return "#FFA95A";
+    case "expert-certified": return "#FF5A5A";
+    case "lesson":
+    default:                 return "#FFD45A";
+  }
+}
+
+function LessonCard({
+  lesson,
+  large = false,
+  onClick,
+  progressPercentage,
+  remainingChapters,
+  submissionNeeded,
+  badgeType,
+}: LessonCardProps) {
+  const badgeColor = getBadgeColor(badgeType);
+
   return (
-    <div className={`lesson-card ${large ? "large" : ""}`} onClick={onClick}>
-      <div
-        className="card-image"
-        style={{
-          backgroundImage: lesson.attributes.thumbnail_url ? `url(${lesson.attributes.thumbnail_url})` : undefined,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-        }}
-      />
+    <div className={`lesson-card${large ? " large" : ""}`} onClick={onClick}>
+      <div className="card-image-area">
+        {lesson.attributes.thumbnail_url && (
+          <img
+            src={lesson.attributes.thumbnail_url}
+            alt={lesson.attributes.title}
+            className="card-thumbnail"
+            onError={(e) => {
+              (e.target as HTMLImageElement).style.display = "none";
+            }}
+          />
+        )}
+        <span className="card-badge-pill" style={{ backgroundColor: badgeColor, color: "#333" }}>
+          Badge
+        </span>
+        {!large && <div className="card-label">{lesson.attributes.title}</div>}
+      </div>
+
+      {large && (
+        <div className="card-content">
+          <h3>{lesson.attributes.title}</h3>
+          <p>{lesson.attributes.description}</p>
+        </div>
+      )}
 
       {progressPercentage !== undefined && (
         <div className="progress-bar">
@@ -58,40 +109,52 @@ function LessonCard({ lesson, large = false, onClick, progressPercentage, remain
         </div>
       )}
 
-      {remainingChapters !== undefined && (
-        <div className="chapters-left">
-          {remainingChapters} {remainingChapters === 1 ? "chapter" : "chapters"} left
-        </div>
+      {submissionNeeded ? (
+        <div className="chapters-left">badge submission left</div>
+      ) : (
+        remainingChapters !== undefined && (
+          <div className="chapters-left">
+            {remainingChapters} {remainingChapters === 1 ? "chapter" : "chapters"} left
+          </div>
+        )
       )}
-
-      <div className="card-content">
-        <h3>{lesson.attributes.title}</h3>
-
-        {large && <p>{lesson.attributes.description}</p>}
-
-      </div>
     </div>
   );
 }
 
 export default function Home() {
   const userId = useUserId();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
+
   const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null);
   const [allLessons, setAllLessons] = useState<Lesson[]>([]);
   const [progressMap, setProgressMap] = useState<Map<string, Progress>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Mouse wheel → horizontal scroll on .horizontal-scroll
+  useEffect(() => {
+    const handleWheel = (e: WheelEvent) => {
+      const target = e.target as HTMLElement;
+      const scroll = target.closest(".horizontal-scroll") as HTMLElement | null;
+      if (scroll && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        scroll.scrollLeft += e.deltaY;
+      }
+    };
+    document.addEventListener("wheel", handleWheel, { passive: false });
+    return () => document.removeEventListener("wheel", handleWheel);
+  }, []);
+
   useEffect(() => {
     if (!userId) return;
-
     async function fetchData() {
       try {
         const [lessonsRes, progressRes] = await Promise.all([
-          fetch("/api/lessons"),
-          fetch(`/api/lessons/continue/${userId}`),
+          fetch("/api/lessons/with-badges"),
+          fetch(`/api/lessons/continue/${userId}/with-badges`),
         ]);
-
         if (!lessonsRes.ok) throw new Error("Failed to fetch lessons");
         const lessonsJson = await lessonsRes.json();
         setAllLessons(lessonsJson.data || []);
@@ -110,59 +173,71 @@ export default function Home() {
         setLoading(false);
       }
     }
-
     fetchData();
   }, [userId]);
 
-  const latestLessons = [...allLessons].sort((a, b) => {
-    const dateA = new Date(a.attributes.created_at).getTime();
-    const dateB = new Date(b.attributes.created_at).getTime();
-    return dateB - dateA;
-  }).slice(0, 3);
 
-  const continueLessons = allLessons.filter(lesson => {
+  const latestLessons = [...allLessons]
+    .sort((a, b) =>
+      new Date(b.attributes.created_at).getTime() -
+      new Date(a.attributes.created_at).getTime()
+    )
+    .slice(0, 5);
+
+  const continueLessons = allLessons.filter((lesson) => {
     const progress = progressMap.get(lesson.id);
     if (!progress) return false;
-    const remaining = progress.attributes.totalChapters - progress.attributes.completedCount;
-    return remaining > 0;
+    return progress.attributes.remainingCount > 0 || !progress.attributes.badgeSubmitted;
   });
 
-  if (loading) return <div className="page"><p>Loading...</p></div>;
+  if (!mounted || loading) return <div className="page"><p>Loading...</p></div>;
   if (error) return <div className="page"><p>Error: {error}</p></div>;
 
   return (
     <div className="page">
-      {/* Main */}
       <main className="main-content">
-        {/* Latest */}
+
+        {/* Latest Lessons — horizontal scroll row */}
         {latestLessons.length > 0 && (
           <section className="section">
-            <h2 className="script-title">Latest lesson</h2>
-            <p className="subtitle">Freshly made</p>
+            <div className="section-header">
+              <h2 className="script-title">Latest lesson</h2>
+              <div className="subtitle-row">
+                <p className="subtitle">Freshly made</p>
+                <Link href="/all_lesson" className="see-all-link">See all lessons</Link>
+              </div>
+            </div>
 
             <div className="horizontal-scroll">
-              {latestLessons.map(lesson => (
+              {latestLessons.map((lesson) => (
                 <LessonCard
                   key={lesson.id}
                   lesson={lesson}
                   large
                   onClick={() => setSelectedLesson(lesson)}
+                  badgeType={lesson.attributes.badge?.badge_type}
                 />
               ))}
             </div>
           </section>
         )}
 
-        {/* Continue */}
-        {continueLessons.length > 0 && (
-          <section className="section">
-            <h2 className="script-title">Continue</h2>
+        {/* Continue — horizontal scroll */}
+        <section className="section">
+          <h2 className="script-title">Continue</h2>
 
-            <div className="horizontal-scroll small-cards">
-              {continueLessons.map(lesson => {
+          {continueLessons.length > 0 ? (
+            <div className="horizontal-scroll">
+              {continueLessons.map((lesson) => {
                 const progress = progressMap.get(lesson.id);
-                const percentage = progress ? (progress.attributes.completedCount / progress.attributes.totalChapters) * 100 : 0;
-                const remaining = progress ? progress.attributes.totalChapters - progress.attributes.completedCount : 0;
+                const percentage = progress
+                  ? (progress.attributes.completedCount / progress.attributes.totalChapters) * 100
+                  : 0;
+                const remaining = progress
+                  ? progress.attributes.totalChapters - progress.attributes.completedCount
+                  : 0;
+                const needsSubmission = remaining === 0 && !progress?.attributes.badgeSubmitted;
+
                 return (
                   <LessonCard
                     key={lesson.id}
@@ -170,39 +245,21 @@ export default function Home() {
                     onClick={() => setSelectedLesson(lesson)}
                     progressPercentage={percentage}
                     remainingChapters={remaining}
+                    submissionNeeded={needsSubmission}
+                    badgeType={lesson.attributes.badge?.badge_type}
                   />
                 );
               })}
             </div>
-          </section>
-        )}
+          ) : (
+            <p className="subtitle">No lessons in progress. Start a lesson to continue!</p>
+          )}
+        </section>
 
-        {/* All lessons */}
-        {allLessons.length > 0 && (
-          <section className="section">
-            <h2 className="normal-title">All lessons</h2>
-
-            <div className="lesson-grid">
-              {allLessons.map(lesson => (
-                <LessonCard
-                  key={lesson.id}
-                  lesson={lesson}
-                  onClick={() => setSelectedLesson(lesson)}
-                />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* Footer */}
-        <footer className="footer">
-          <button className="lang-btn">ดูหลักสูตรทั้งหมด</button>
-
-          <div className="footer-line" />
-        </footer>
+        <div className="main-footer" />
       </main>
 
-      <LessonModal lesson={selectedLesson} onClose={() => setSelectedLesson(null)} />
+      <LessonModal lesson={selectedLesson}  onClose={() => setSelectedLesson(null)} />
     </div>
   );
 }

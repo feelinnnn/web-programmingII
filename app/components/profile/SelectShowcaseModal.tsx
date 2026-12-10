@@ -10,8 +10,14 @@ interface BadgeData {
   attributes: {
     status: string;
     evidence_url?: string;
-    user_note?: string;
+    evidence_urls?: string[];
+    evidenceUrls?: string[];
+    user_note?: string[];
     badge_type_snapshot?: string;
+    badgeTypeSnapshot?: string;
+    certification_requested?: boolean;
+    certificationRequested?: boolean;
+    showcased?: boolean;
     submitted_at?: string;
     verified_at?: string;
   };
@@ -25,6 +31,7 @@ interface BadgeData {
           description?: string;
           badge_type?: string;
           icon_url?: string;
+          thumbnail_url?: string;
         };
       };
     };
@@ -42,7 +49,7 @@ const MAX_PER_TYPE = 10;
 
 const BADGE_TYPES = [
   { key: "self-declared", label: "Self Declared", color: "#A0D585" },
-  { key: "evidence-backed", label: "Evidence Backed", color: "#FFA95A" },
+  { key: "evidence-backed", label: "Lesson Evidence Backed", color: "#FFA95A" },
   { key: "expert-certified", label: "Expert Certified", color: "#FF5A5A" },
   { key: "lesson", label: "Lesson", color: "#FFD45A" },
 ];
@@ -50,7 +57,7 @@ const BADGE_TYPES = [
 const FILTER_COLORS = ["#A0D585", "#FFA95A", "#FF5A5A", "#FFD45A"];
 
 function getBadgeType(b: BadgeData): string {
-  return b.attributes?.badge_type_snapshot || "self-declared";
+  return (b.attributes?.badge_type_snapshot || (b.attributes as any)?.badgeTypeSnapshot || "self-declared");
 }
 
 function getBadgeColor(b: BadgeData): string {
@@ -74,6 +81,7 @@ export default function SelectShowcaseModal({ badges, initialSelected, onSave, o
         next.delete(id);
       } else {
         const b = badges.find((x) => x.id === id);
+        if (b?.attributes?.status !== "verified") return prev;
         const type = b ? getBadgeType(b) : "";
         const count = [...next].filter((bid) => {
           const bb = badges.find((x) => x.id === bid);
@@ -89,6 +97,7 @@ export default function SelectShowcaseModal({ badges, initialSelected, onSave, o
   // Filter unselected badges
   const availableBadges = useMemo(() => {
     return badges.filter((b) => {
+      if (b.attributes?.status !== "verified") return false;
       if (selected.has(b.id)) return false;
       if (colorFilter && getBadgeColor(b) !== colorFilter) return false;
       if (search.trim()) {
@@ -114,6 +123,10 @@ export default function SelectShowcaseModal({ badges, initialSelected, onSave, o
     const badgeInfo = badge.relationships?.badge?.data;
     const name = badgeInfo?.attributes?.name || "Badge";
     const color = getBadgeColor(badge);
+    const isLesson = getBadgeType(badge) === "lesson";
+    const imgUrl = isLesson
+      ? (badgeInfo?.attributes?.thumbnail_url || badgeInfo?.attributes?.icon_url || null)
+      : (badgeInfo?.attributes?.icon_url || badgeInfo?.attributes?.thumbnail_url || null);
 
     return (
       <div
@@ -122,11 +135,19 @@ export default function SelectShowcaseModal({ badges, initialSelected, onSave, o
         onClick={() => !disabled && toggle(badge.id)}
       >
         <div className="ss-cardContent">
-          <span className="ss-pill" style={{ backgroundColor: color }}>{name}</span>
+          {imgUrl && (
+            <img
+              src={imgUrl}
+              alt={name}
+              className="ss-cardImg"
+              onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+            />
+          )}
+          <span className="card-badge-pill" style={{ backgroundColor: color, color: "#333" }}>Badge</span>
           {isSelected && <span className="ss-checkmark">✓</span>}
           {disabled && <span className="ss-fullBadge">Full</span>}
         </div>
-        <span className="ss-cardName">{name}</span>
+        <div className="card-label">{name}</div>
       </div>
     );
   };
@@ -191,6 +212,8 @@ export default function SelectShowcaseModal({ badges, initialSelected, onSave, o
                 })}
               </div>
             </div>
+
+            <div className="ss-divider" />
 
             {/* Selected column */}
             <div className="ss-col">

@@ -1,99 +1,243 @@
-/* Scoped to all-lessons page only — .topbar is unique to this page */
-.page:has(.topbar) {
-  margin-left: 80px;
+@import url('https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap');
+
+.al-page {
   display: flex;
+  min-height: 100vh;
+  background: #FFF2D7;
 }
 
-/* Main */
-.page:has(.topbar) > .main {
+.al-main {
   flex: 1;
-  flex-direction: column;
-  padding: 20px;
-  padding-right: 40px;
+  margin-left: 60px;
+  padding: 30px 40px;
 }
 
-/* Topbar */
-.page:has(.topbar) .topbar {
-  position: sticky;
-  top: 20px;
-  height: 75px;
-  max-width: 100%;
-  padding: 10px;
-  font-size: 20px;
-
-  background: #4a2c2a;
-
-  border-radius: 12px;
-
+/* Header */
+.al-header {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
+  margin-bottom: 8px;
+}
+
+.al-backBtn {
+  background: none;
+  border: none;
+  font-size: 14px;
+  color: #8C5A3C;
+  cursor: pointer;
+  padding: 6px 0;
+  font-weight: 600;
+}
+.al-backBtn:hover { color: #4A3525; }
+
+.al-title {
+  font-family: 'Great Vibes', cursive;
+  font-size: 48px;
+  font-weight: normal;
+  color: #4A3525;
+  margin: 0 0 24px 0;
+}
+
+/* Top Bar */
+.al-topbar {
+  display: flex;
+  align-items: center;
   gap: 20px;
+  background: #fff;
+  border: 1px solid #ebe4d5;
+  border-radius: 12px;
+  padding: 10px 16px;
+  margin-bottom: 16px;
 }
 
-
-.page:has(.topbar) #search {
-  padding: 10px 15px;
-  border-radius: 20px;
-  width: 60%;
-  height: 40px;
-  border: 1px solid #ccc;
+.al-search {
+  flex: 1;
+  padding: 10px 16px;
+  border: 1px solid #ebe4d5;
+  border-radius: 10px;
+  font-size: 14px;
   outline: none;
-  font-size: 16px;
-  background-color: whitesmoke;
+  background: #faf8f5;
 }
+.al-search:focus { border-color: #D8AE7E; }
 
-.page:has(.topbar) #search:focus {
-  border-color: #4a2c2a;
-}
-
-.page:has(.topbar) .toggle {
+.al-toggle {
   display: flex;
   align-items: center;
   gap: 10px;
-  color: white;
+  font-size: 13px;
+  color: #666;
+  white-space: nowrap;
 }
 
-.page:has(.topbar) .switch {
+.al-switch {
   width: 40px;
-  height: 20px;
-  background: #ccc;
-  border-radius: 20px;
+  height: 22px;
+  background: #ddd;
+  border-radius: 11px;
+  cursor: pointer;
+  transition: background 0.3s;
+  position: relative;
+}
+.al-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: left 0.3s;
+}
+.al-switch.active {
+  background: #A0D585;
+}
+.al-switch.active::after {
+  left: 20px;
 }
 
-.page:has(.topbar) .filter {
-  color: white;
-  margin-left: auto;
-  height: 70%;
+/* Result count */
+.al-resultCount {
+  font-size: 13px;
+  color: #999;
+  margin-bottom: 16px;
+}
+
+.al-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 24px;
+  padding-bottom: 20px;
+}
+
+.al-pageBtn {
+  padding: 6px 16px;
+  border: 1px solid #8C5A3C;
+  border-radius: 6px;
+  background: #fff;
+  color: #4a342e;
+  font-size: 13px;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.al-pageBtn:disabled { opacity: 0.4; cursor: not-allowed; }
+.al-pageBtn:hover:not(:disabled) { background: #8C5A3C; color: #fff; }
+
+.al-pageInfo { font-size: 13px; color: #8f796a; }
+
+.al-status {
+  text-align: center;
+  padding: 40px;
+  color: #999;
+}
+
+.al-error {
+  text-align: center;
+  padding: 40px;
+  color: #c0392b;
 }
 
 /* Grid */
-.page:has(.topbar) .grid {
-  margin-top: 20px;
-
+.al-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 16px;
 }
 
-/* Card */
-.page:has(.topbar) .card {
-  min-width: 250px;
+/* Card — profile style */
+.al-card {
+  background: #3f2d29;
   border-radius: 12px;
   overflow: hidden;
-  background: white;
+  cursor: pointer;
+  height: 180px;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.al-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 6px 20px rgba(0,0,0,0.2);
 }
 
-.page:has(.topbar) .card-top {
-  height: 120px;
-  background: linear-gradient(to bottom, #ff4b4b, #ffcc33);
+.al-cardImage {
+  position: relative;
+  width: 100%;
+  height: 100%;
 }
 
-.page:has(.topbar) .card-bottom {
-  background: #ddd;
-  padding: 10px;
-  height: 60px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+.al-cardThumb {
+  width: 100%;
+  height: 100%;
+  background-size: cover;
+  background-position: center;
+  background-color: #4a342e;
+}
+
+.al-cardLabel {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 14px 10px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  background: linear-gradient(transparent 0%, rgba(0,0,0,0.85) 40%);
+  color: #fff;
+}
+
+.al-badgePill {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 3px 10px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.65;
+}
+
+/* ===== IPAD (768px - 1024px) ===== */
+@media (max-width: 1024px) and (min-width: 769px) {
+  .al-grid { grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .al-main { padding: 24px 20px; }
+  .al-title { font-size: 38px; }
+  .al-card { height: 160px; }
+}
+
+/* ===== PHONE (< 768px) ===== */
+@media (max-width: 768px) {
+  .al-main {
+    margin-left: 0;
+    padding: 16px 12px 80px 12px;
+  }
+  .al-title { font-size: 30px; }
+  .al-topbar {
+    flex-direction: column;
+    gap: 12px;
+    padding: 10px 12px;
+  }
+  .al-search { font-size: 13px; }
+  .al-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .al-card { height: 140px; }
+  .al-cardLabel { font-size: 10px; padding: 10px 6px 6px; }
+  .al-badgePill { font-size: 8px; padding: 2px 6px; top: 4px; left: 4px; }
+  .al-resultCount { font-size: 11px; }
+}
+
+@media (max-width: 480px) {
+  .al-main {
+    margin-left: 0;
+    padding: 12px 8px 80px 8px;
+  }
+  .al-title { font-size: 26px; }
+  .al-card { height: 120px; }
+  .al-cardLabel { font-size: 9px; }
+  .al-grid { gap: 8px; }
 }

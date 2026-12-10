@@ -1,0 +1,21 @@
+services:
+  app:
+    restart: "no"
+    build:
+      context: ../..
+      dockerfile: deploy/local/Dockerfile.dev
+    env_file:
+      - ../../.env.local
+    environment:
+      - NODE_ENV=development
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+      - WATCHPACK_POLLING=true
+      - CHOKIDAR_USEPOLLING=true
+    volumes:
+      - ../..:/app
+      - /app/node_modules
+      - /app/.next
+    command: npm run dev
+    ports:
+      - "4200:3000"

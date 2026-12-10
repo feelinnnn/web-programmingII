@@ -2,70 +2,131 @@
 
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { signOut } from "next-auth/react";
+import Swal from 'sweetalert2';
 import styles from "./VerifyOtp.module.css";
 
 function OtpFrom() {
     const router = useRouter();
     const searchParams = useSearchParams();
 
-    const email = searchParams.get("email") || "";
-    const username = searchParams.get("username") || "";
-    const purpose = searchParams.get("purpose") || "register";
-
+    const [email, setEmail] = useState("");
+    const [purpose, setPurpose] = useState("");
     const [otpCode, setOtpCode] = useState("");
-    const [message, setMessage] = useState("");
-    const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
+    const [timeLeft, setTimeLeft] = useState(60); // Countdown timer state
 
     useEffect(() => {
-        if (!email) {
-            setError("Email data missing. Please do the process again.");
+        // Try to get from sessionStorage first
+        const storedEmail = sessionStorage.getItem("auth_email");
+        const storedPurpose = sessionStorage.getItem("auth_purpose");
+
+        if (storedEmail) {
+            setEmail(storedEmail);
+        } else {
+            // Fallback to searchParams if needed (optional)
+            setEmail(searchParams.get("email") || "");
         }
-    }, [email]);
+
+        if (storedPurpose) {
+            setPurpose(storedPurpose);
+        } else {
+            setPurpose(searchParams.get("purpose") || "register");
+        }
+    }, [searchParams]);
+
+    // Countdown effect
+    useEffect(() => {
+        if (timeLeft <= 0) return;
+
+        const timer = setInterval(() => {
+            setTimeLeft((prev) => prev - 1);
+        }, 1000);
+
+        return () => clearInterval(timer);
+    }, [timeLeft]);
 
     const handleVerify = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!email) return;
 
         setLoading(true);
-        setError("");
-        setMessage("");
 
         try {
-            const apiUrl =
-                purpose === "login"
-                    ? "/api/auth/login-step2"
-                    : "/api/auth/verify-register";
+            let apiUrl = "";
+            if (purpose === "login") apiUrl = "/api/auth/login-step2";
+            else if (purpose === "register") apiUrl = "/api/auth/verify-register";
+            else if (purpose === "forgot_password") apiUrl = "/api/auth/verify-forgot-password";
 
             const res = await fetch(apiUrl, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email, otpCode, username }),
+                body: JSON.stringify({ email, otpCode }),
             });
 
             const data = await res.json();
 
-            if (!res.ok) throw new Error(data.message || "Invalid or expired OTP");
+            if (!res.ok) {
+                const errorMsg = data.errors ? data.errors[0].detail : "Invalid or expired OTP";
+                throw new Error(errorMsg);
+            }
 
             if (purpose === "login") {
-                setMessage("2FA Login successful!");
-                localStorage.setItem("token", data.token);
-                setTimeout(() => router.push("/community"), 1000);
+                await Swal.fire({
+                    icon: 'success',
+                    title: 'Login Successful!',
+                    text: 'Redirecting to community...',
+                    timer: 1500,
+                    showConfirmButton: false,
+                });
+                // Clear any stale Google (NextAuth) session so the local account
+                // is authoritative, not a previously-signed-in Google account.
+                await signOut({ redirect: false });
+                localStorage.setItem("token", data.data.attributes.token);
+                // Clean up sessionStorage
+                sessionStorage.removeItem("auth_email");
+                sessionStorage.removeItem("auth_purpose");
+                router.push("/community");
+            } else if (purpose === "forgot_password") {
+                await Swal.fire({
+                    icon: 'success',
+                    title: 'OTP Verified!',
+                    text: 'Please set your new password.',
+                    timer: 1500,
+                    showConfirmButton: false,
+                });
+                sessionStorage.setItem("auth_email", email);
+                sessionStorage.setItem("auth_token", data.data.attributes.resetToken);
+                router.push("/auth-app/reset-password");
             } else {
-                setMessage("Account verified! Redirecting to login page...");
-                setTimeout(() => router.push("/auth-app/login"), 2000);
+                await Swal.fire({
+                    icon: 'success',
+                    title: 'Account Verified!',
+                    text: data.data.attributes.message || 'You can now login.',
+                    confirmButtonText: 'Go to Login',
+                    confirmButtonColor: '#3b1f1f',
+                });
+                // Clean up sessionStorage
+                sessionStorage.removeItem("auth_email");
+                sessionStorage.removeItem("auth_purpose");
+                router.push("/auth-app/login");
             }
         } catch (err: any) {
-            setError(err.message);
+            Swal.fire({
+                icon: 'error',
+                title: 'Verification Failed',
+                text: err.message || 'Something went wrong',
+                confirmButtonColor: '#3b1f1f',
+            });
         } finally {
             setLoading(false);
         }
     };
 
     const handleResend = async () => {
-        if (!email) return;
-        setError("");
-        setMessage("");
+        if (timeLeft > 0) return; // Prevent resend if timer is active
+
+        setLoading(true);
         try {
             const res = await fetch("/api/auth/resend-otp", {
                 method: "POST",
@@ -73,10 +134,28 @@ function OtpFrom() {
                 body: JSON.stringify({ email }),
             });
             const data = await res.json();
-            if (!res.ok) throw new Error(data.message || "Failed to resend OTP");
-            setMessage("A new OTP has been sent to your email.");
+            if (!res.ok) {
+                const errorMsg = data.errors ? data.errors[0].detail : "Failed to resend OTP";
+                throw new Error(errorMsg);
+            }
+
+            Swal.fire({
+                icon: 'success',
+                title: 'Resent!',
+                text: data.data.attributes.message || 'A new OTP has been sent to your email.',
+                timer: 2000,
+                showConfirmButton: false,
+            });
+            setTimeLeft(60); // Reset timer to 60 seconds
         } catch (err: any) {
-            setError(err.message);
+            Swal.fire({ 
+                icon: 'error', 
+                title: 'Error', 
+                text: err.message,
+                confirmButtonColor: '#3b1f1f',
+            });
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -84,44 +163,37 @@ function OtpFrom() {
         <div className={styles.container}>
             <div className={styles.card}>
                 <h2 className={styles.title}>OTP Verification</h2>
-
                 <p className={styles.description}>
                     We&apos;ve sent a 6-digit code to <br />
                     <strong>{email || "your email"}</strong>
                 </p>
 
-                {error && <div className={styles.errorBlock}>⚠️ {error}</div>}
-                {message && <div className={styles.successBlock}>✅ {message}</div>}
 
                 <form onSubmit={handleVerify} className={styles.form}>
                     <input
                         type="text"
                         maxLength={6}
-                        placeholder="000000"
                         value={otpCode}
                         onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
-                        disabled={!email || loading}
+                        disabled={loading}
                         required
                         className={styles.inputOtp}
+                        placeholder="000000"
                     />
-                    <button
-                        type="submit"
-                        disabled={!email || loading || otpCode.length < 6}
-                        className={styles.submitBtn}
-                    >
+                    <button type="submit" disabled={loading || otpCode.length < 6} className={styles.submitBtn}>
                         {loading ? "Checking..." : "Verify OTP"}
                     </button>
                 </form>
 
                 <div className={styles.resendWrap}>
-                    Didn&apos;t receive a code?{" "}
-                    <button
-                        type="button"
-                        className={styles.resendBtn}
-                        onClick={handleResend}
-                        disabled={!email || loading}
+                    <span>Didn&apos;t receive the code? </span>
+                    <button 
+                        type="button" 
+                        className={styles.resendBtn} 
+                        onClick={handleResend} 
+                        disabled={loading || timeLeft > 0}
                     >
-                        Resend
+                        Resend {timeLeft > 0 && `(${timeLeft}s)`}
                     </button>
                 </div>
             </div>

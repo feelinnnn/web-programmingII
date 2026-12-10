@@ -13,14 +13,25 @@ export async function POST(req: NextRequest) {
     const file = formData.get('file') as File
 
     const buffer = Buffer.from(await file.arrayBuffer())
-    const base64 = `data:${file.type};base64,${buffer.toString('base64')}`
+    console.log("Uploading:", file.type, "size:", (file.size / 1024).toFixed(1), "KB")
 
-    const result = await cloudinary.uploader.upload(base64, {
-        folder: 'evidence',
-        resource_type: 'auto', // ← add this line
-        })
-        console.log("file type:", file.type, "file size:", file.size);
+    // Upload buffer directly — no base64 overhead
+    const result = await new Promise<any>((resolve, reject) => {
+      const stream = cloudinary.uploader.upload_stream(
+        {
+          folder: 'evidence',
+          resource_type: 'auto',
+          // Auto-optimize: compress, strip metadata, auto format
+          transformation: [
+            { quality: 'auto:good', fetch_format: 'auto' },
+          ],
+        },
+        (error, result) => (error ? reject(error) : resolve(result))
+      )
+      stream.end(buffer)
+    })
 
+    console.log("Uploaded:", result.secure_url)
     return NextResponse.json({ url: result.secure_url })
   } catch (err: any) {
     console.log("Cloudinary error:", err.message, err)

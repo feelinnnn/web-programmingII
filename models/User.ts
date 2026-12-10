@@ -30,10 +30,12 @@ const UserSchema = new mongoose.Schema(
   }
 );
 
-// Auto-hash password
+// Auto-hash password (skip if already bcrypt-hashed)
 UserSchema.pre("save", async function () {
   const user = this as any;
   if (!user.isModified("password_hash") || !user.password_hash) return;
+  // bcrypt hashes always start with "$2a$", "$2b$", or "$2y$"
+  if (user.password_hash.startsWith("$2")) return;
   user.password_hash = await bcrypt.hash(user.password_hash, 10);
 });
 
